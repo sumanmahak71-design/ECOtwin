@@ -1,0 +1,489 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'points', 'carbonCredits', 'carbonScore', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'email', 'city', 'state', 'wardNumber', 'points', 'carbonCredits', 'carbonScore', 'monthlyEmissionsKg', 'language', 'theme', 'membershipPlan', 'notifyVerifications', 'notifyChallenges', 'createdAt', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid) && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.points is int && data.points >= 0 && data.points <= 10000000
+        && data.carbonCredits is number && data.carbonCredits >= 0 && data.carbonCredits <= 1000000
+        && data.carbonScore is int && data.carbonScore >= 0 && data.carbonScore <= 1000
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('state' in data) || (data.state is string && data.state.size() <= 80))
+        && (!('wardNumber' in data) || (data.wardNumber is string && data.wardNumber.size() <= 32))
+        && (!('monthlyEmissionsKg' in data) || (data.monthlyEmissionsKg is number && data.monthlyEmissionsKg >= 0 && data.monthlyEmissionsKg <= 100000))
+        && (!('language' in data) || data.language in ['en', 'hi'])
+        && (!('theme' in data) || data.theme in ['light', 'dark'])
+        && (!('membershipPlan' in data) || data.membershipPlan in ['free', 'green_plus', 'green_premium'])
+        && (!('notifyVerifications' in data) || data.notifyVerifications is bool)
+        && (!('notifyChallenges' in data) || data.notifyChallenges is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'points', 'verifiedCredits', 'carbonScore', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'city', 'wardNumber', 'points', 'verifiedCredits', 'carbonScore', 'streakCurrent', 'communityId', 'membershipPlan', 'updatedAt'])
+        && data.uid is string && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.points is int && data.points >= 0 && data.points <= 10000000
+        && data.verifiedCredits is number && data.verifiedCredits >= 0 && data.verifiedCredits <= 1000000
+        && data.carbonScore is int && data.carbonScore >= 0 && data.carbonScore <= 1000
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('wardNumber' in data) || (data.wardNumber is string && data.wardNumber.size() <= 32))
+        && (!('streakCurrent' in data) || (data.streakCurrent is int && data.streakCurrent >= 0 && data.streakCurrent <= 10000))
+        && (!('communityId' in data) || (data.communityId is string && data.communityId.size() <= 128))
+        && (!('membershipPlan' in data) || data.membershipPlan in ['free', 'green_plus', 'green_premium'])
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivity(data) {
+      return data.keys().hasAll(['userId', 'userName', 'category', 'title', 'evidenceType', 'location', 'city', 'wardNumber', 'verifierId', 'status', 'creditClaimed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'userName', 'category', 'title', 'description', 'quantity', 'unit', 'estimatedCo2SavedKg', 'pointsPending', 'creditsPending', 'evidenceType', 'evidenceName', 'location', 'city', 'wardNumber', 'verifierId', 'verifierName', 'status', 'verificationNote', 'creditClaimed', 'createdAt', 'updatedAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 100
+        && data.category in ['tree_plantation', 'cycling', 'recycling', 'electricity_conservation', 'solar', 'public_transit']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.evidenceType in ['photo', 'video', 'document']
+        && data.location is string && data.location.size() >= 1 && data.location.size() <= 140
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.wardNumber is string && data.wardNumber.size() >= 1 && data.wardNumber.size() <= 32
+        && data.verifierId is string && isValidId(data.verifierId)
+        && data.status in ['pending_verification', 'approved', 'rejected', 'needs_info']
+        && data.creditClaimed is bool
+        && (!('description' in data) || (data.description is string && data.description.size() <= 600))
+        && (!('quantity' in data) || (data.quantity is number && data.quantity >= 0 && data.quantity <= 100000))
+        && (!('unit' in data) || (data.unit is string && data.unit.size() <= 32))
+        && (!('estimatedCo2SavedKg' in data) || (data.estimatedCo2SavedKg is number && data.estimatedCo2SavedKg >= 0 && data.estimatedCo2SavedKg <= 100000))
+        && (!('pointsPending' in data) || (data.pointsPending is int && data.pointsPending >= 0 && data.pointsPending <= 100000))
+        && (!('creditsPending' in data) || (data.creditsPending is number && data.creditsPending >= 0 && data.creditsPending <= 10000))
+        && (!('evidenceName' in data) || (data.evidenceName is string && data.evidenceName.size() <= 140))
+        && (!('verifierName' in data) || (data.verifierName is string && data.verifierName.size() <= 100))
+        && (!('verificationNote' in data) || (data.verificationNote is string && data.verificationNote.size() <= 400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidVerificationRequest(data) {
+      return data.keys().hasAll(['activityId', 'requesterId', 'verifierId', 'activityTitle', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['activityId', 'requesterId', 'requesterName', 'verifierId', 'verifierName', 'activityTitle', 'category', 'city', 'wardNumber', 'evidenceName', 'pointsPending', 'creditsPending', 'status', 'reviewerComment', 'createdAt', 'updatedAt'])
+        && data.activityId is string && isValidId(data.activityId)
+        && data.requesterId is string && isValidId(data.requesterId)
+        && data.verifierId is string && isValidId(data.verifierId)
+        && data.requesterId != data.verifierId
+        && data.activityTitle is string && data.activityTitle.size() >= 2 && data.activityTitle.size() <= 140
+        && data.status in ['pending', 'approved', 'rejected', 'info_requested']
+        && (!('requesterName' in data) || (data.requesterName is string && data.requesterName.size() <= 100))
+        && (!('verifierName' in data) || (data.verifierName is string && data.verifierName.size() <= 100))
+        && (!('category' in data) || (data.category is string && data.category.size() <= 40))
+        && (!('city' in data) || (data.city is string && data.city.size() <= 80))
+        && (!('wardNumber' in data) || (data.wardNumber is string && data.wardNumber.size() <= 32))
+        && (!('evidenceName' in data) || (data.evidenceName is string && data.evidenceName.size() <= 140))
+        && (!('pointsPending' in data) || (data.pointsPending is int && data.pointsPending >= 0 && data.pointsPending <= 100000))
+        && (!('creditsPending' in data) || (data.creditsPending is number && data.creditsPending >= 0 && data.creditsPending <= 10000))
+        && (!('reviewerComment' in data) || (data.reviewerComment is string && data.reviewerComment.size() <= 400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCarbonTransaction(data) {
+      return data.keys().hasAll(['userId', 'type', 'amountPoints', 'amountCredits', 'referenceId', 'description', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'type', 'amountPoints', 'amountCredits', 'co2DeltaKg', 'referenceId', 'description', 'createdAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.type in ['earned_activity', 'earned_quiz', 'earned_challenge', 'redeemed_reward', 'footprint_log']
+        && data.amountPoints is int && data.amountPoints >= -1000000 && data.amountPoints <= 1000000
+        && data.amountCredits is number && data.amountCredits >= -100000 && data.amountCredits <= 100000
+        && (!('co2DeltaKg' in data) || (data.co2DeltaKg is number && data.co2DeltaKg >= -100000 && data.co2DeltaKg <= 100000))
+        && data.referenceId is string && data.referenceId.size() >= 1 && data.referenceId.size() <= 128
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRedemption(data) {
+      return data.keys().hasAll(['userId', 'rewardId', 'rewardTitle', 'pointsSpent', 'voucherCode', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'rewardId', 'rewardTitle', 'pointsSpent', 'voucherCode', 'status', 'createdAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.rewardId is string && isValidId(data.rewardId)
+        && data.rewardTitle is string && data.rewardTitle.size() >= 1 && data.rewardTitle.size() <= 120
+        && data.pointsSpent is int && data.pointsSpent > 0 && data.pointsSpent <= 1000000
+        && data.voucherCode is string && data.voucherCode.size() >= 4 && data.voucherCode.size() <= 40
+        && data.status in ['completed', 'fulfilled']
+        && data.createdAt is timestamp;
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.keys().hasAll(['userId', 'quizId', 'cadence', 'score', 'totalQuestions', 'pointsEarned', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'quizId', 'cadence', 'score', 'totalQuestions', 'pointsEarned', 'createdAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.quizId is string && data.quizId.size() >= 1 && data.quizId.size() <= 128
+        && data.cadence in ['weekly', 'monthly', 'yearly']
+        && data.score is int && data.score >= 0 && data.score <= 100
+        && data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 100
+        && data.pointsEarned is int && data.pointsEarned >= 0 && data.pointsEarned <= 10000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStreak(data) {
+      return data.keys().hasAll(['userId', 'currentStreak', 'longestStreak', 'lastActiveDate', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'currentStreak', 'longestStreak', 'lastActiveDate', 'activeDates', 'updatedAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 10000
+        && data.longestStreak is int && data.longestStreak >= 0 && data.longestStreak <= 10000
+        && data.lastActiveDate is string && data.lastActiveDate.size() >= 8 && data.lastActiveDate.size() <= 20
+        && (!('activeDates' in data) || (data.activeDates is list && data.activeDates.size() <= 366 && (data.activeDates.size() == 0 || data.activeDates[0] is string)))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCommunity(data) {
+      return data.keys().hasAll(['name', 'city', 'wardNumber', 'creatorId', 'memberCount', 'totalCredits', 'createdAt'])
+        && data.keys().hasOnly(['name', 'city', 'wardNumber', 'description', 'creatorId', 'memberCount', 'totalCredits', 'createdAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.city is string && data.city.size() >= 1 && data.city.size() <= 80
+        && data.wardNumber is string && data.wardNumber.size() >= 1 && data.wardNumber.size() <= 32
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && data.creatorId is string && isValidId(data.creatorId)
+        && data.memberCount is int && data.memberCount >= 1 && data.memberCount <= 100000
+        && data.totalCredits is number && data.totalCredits >= 0 && data.totalCredits <= 10000000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityTask(data) {
+      return data.keys().hasAll(['communityId', 'creatorId', 'title', 'targetCount', 'completedCount', 'createdAt'])
+        && data.keys().hasOnly(['communityId', 'creatorId', 'title', 'targetCount', 'completedCount', 'rewardPoints', 'createdAt'])
+        && data.communityId is string && isValidId(data.communityId)
+        && data.creatorId is string && isValidId(data.creatorId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+        && data.targetCount is int && data.targetCount >= 1 && data.targetCount <= 100000
+        && data.completedCount is int && data.completedCount >= 0 && data.completedCount <= 100000
+        && (!('rewardPoints' in data) || (data.rewardPoints is int && data.rewardPoints >= 0 && data.rewardPoints <= 10000))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCommunityMessage(data) {
+      return data.keys().hasAll(['communityId', 'authorId', 'authorName', 'text', 'createdAt'])
+        && data.keys().hasOnly(['communityId', 'authorId', 'authorName', 'text', 'isAnnouncement', 'createdAt'])
+        && data.communityId is string && isValidId(data.communityId)
+        && data.authorId is string && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && (!('isAnnouncement' in data) || data.isAnnouncement is bool)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll(['name', 'communityId', 'captainId', 'memberCount', 'totalPoints', 'createdAt'])
+        && data.keys().hasOnly(['name', 'communityId', 'captainId', 'memberCount', 'totalPoints', 'createdAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.communityId is string && isValidId(data.communityId)
+        && data.captainId is string && isValidId(data.captainId)
+        && data.memberCount is int && data.memberCount >= 1 && data.memberCount <= 1000
+        && data.totalPoints is int && data.totalPoints >= 0 && data.totalPoints <= 10000000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChallengeParticipation(data) {
+      return data.keys().hasAll(['userId', 'challengeId', 'progress', 'target', 'completed', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'challengeId', 'progress', 'target', 'completed', 'updatedAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.challengeId is string && isValidId(data.challengeId)
+        && data.progress is int && data.progress >= 0 && data.progress <= 100000
+        && data.target is int && data.target >= 1 && data.target <= 100000
+        && data.completed is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'message', 'type', 'read', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'title', 'message', 'type', 'read', 'createdAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 300
+        && data.type in ['verification', 'credit', 'challenge', 'community', 'reward', 'system']
+        && data.read is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMembership(data) {
+      return data.keys().hasAll(['userId', 'plan', 'billingCycle', 'multiplier', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'plan', 'billingCycle', 'multiplier', 'updatedAt'])
+        && data.userId is string && isValidId(data.userId)
+        && data.plan in ['free', 'green_plus', 'green_premium']
+        && data.billingCycle in ['monthly', 'yearly']
+        && data.multiplier is number && data.multiplier >= 1 && data.multiplier <= 5
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'city', 'state', 'wardNumber', 'points', 'carbonCredits', 'carbonScore', 'monthlyEmissionsKg', 'language', 'theme', 'membershipPlan', 'notifyVerifications', 'notifyChallenges', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && existing().points >= 0;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'city', 'wardNumber', 'points', 'verifiedCredits', 'carbonScore', 'streakCurrent', 'communityId', 'membershipPlan', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /activities/{activityId} {
+      allow get: if isValidId(activityId) && isSignedIn() && (existing().userId == request.auth.uid || existing().verifierId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || existing().verifierId == request.auth.uid);
+      allow create: if isValidId(activityId) && isSignedIn()
+        && isValidActivity(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().verifierId != request.auth.uid
+        && incoming().status == 'pending_verification'
+        && incoming().creditClaimed == false
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(activityId) && isSignedIn()
+        && isValidActivity(incoming())
+        && incoming().userId == existing().userId
+        && incoming().verifierId == existing().verifierId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status in ['pending_verification', 'needs_info']
+        && existing().creditClaimed == false
+        && (
+          (request.auth.uid == existing().verifierId
+            && incoming().status in ['approved', 'rejected', 'needs_info']
+            && ((incoming().status == 'approved' && incoming().creditClaimed == true)
+                || (incoming().status in ['rejected', 'needs_info'] && incoming().creditClaimed == false))
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'verificationNote', 'creditClaimed', 'updatedAt']))
+          || (request.auth.uid == existing().userId
+            && existing().status == 'needs_info'
+            && incoming().status == 'pending_verification'
+            && incoming().creditClaimed == false
+            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'evidenceName', 'status', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /verificationRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && (existing().requesterId == request.auth.uid || existing().verifierId == request.auth.uid);
+      allow list: if isSignedIn() && (existing().requesterId == request.auth.uid || existing().verifierId == request.auth.uid);
+      allow create: if isValidId(requestId) && isSignedIn()
+        && isValidVerificationRequest(incoming())
+        && incoming().requesterId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/activities/$(incoming().activityId));
+      allow update: if isValidId(requestId) && isSignedIn()
+        && isValidVerificationRequest(incoming())
+        && incoming().requesterId == existing().requesterId
+        && incoming().verifierId == existing().verifierId
+        && incoming().activityId == existing().activityId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status in ['pending', 'info_requested']
+        && request.auth.uid == existing().verifierId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewerComment', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /carbonTransactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(txId) && isSignedIn()
+        && isValidCarbonTransaction(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /rewards/{rewardId} {
+      allow get: if isValidId(rewardId) && isSignedIn();
+      allow list: if isSignedIn() && existing().available is bool;
+      allow create, update, delete: if false;
+    }
+
+    match /redemptions/{redemptionId} {
+      allow get: if isValidId(redemptionId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(redemptionId) && isSignedIn()
+        && isValidRedemption(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /quizAttempts/{attemptId} {
+      allow get: if isValidId(attemptId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(attemptId) && isSignedIn()
+        && isValidQuizAttempt(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /streaks/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidStreak(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidStreak(incoming())
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['currentStreak', 'longestStreak', 'lastActiveDate', 'activeDates', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /communities/{communityId} {
+      allow get: if isValidId(communityId) && isSignedIn();
+      allow list: if isSignedIn() && existing().memberCount >= 1;
+      allow create: if isValidId(communityId) && isSignedIn()
+        && isValidCommunity(incoming())
+        && incoming().creatorId == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(communityId) && isSignedIn()
+        && isValidCommunity(incoming())
+        && incoming().creatorId == existing().creatorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'totalCredits', 'description']);
+      allow delete: if false;
+
+      match /tasks/{taskId} {
+        allow get: if isValidId(communityId) && isValidId(taskId) && isSignedIn();
+        allow list: if isValidId(communityId) && isSignedIn() && existing().communityId == communityId;
+        allow create: if isValidId(communityId) && isValidId(taskId) && isSignedIn()
+          && exists(/databases/$(database)/documents/communities/$(communityId))
+          && isValidCommunityTask(incoming())
+          && incoming().communityId == communityId
+          && incoming().creatorId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update: if isValidId(communityId) && isValidId(taskId) && isSignedIn()
+          && isValidCommunityTask(incoming())
+          && incoming().communityId == existing().communityId
+          && incoming().creatorId == existing().creatorId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['completedCount']);
+        allow delete: if false;
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(communityId) && isValidId(messageId) && isSignedIn();
+        allow list: if isValidId(communityId) && isSignedIn() && existing().communityId == communityId;
+        allow create: if isValidId(communityId) && isValidId(messageId) && isSignedIn()
+          && exists(/databases/$(database)/documents/communities/$(communityId))
+          && isValidCommunityMessage(incoming())
+          && incoming().communityId == communityId
+          && incoming().authorId == request.auth.uid
+          && incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId) && isSignedIn();
+      allow list: if isSignedIn() && existing().memberCount >= 1;
+      allow create: if isValidId(teamId) && isSignedIn()
+        && isValidTeam(incoming())
+        && incoming().captainId == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/communities/$(incoming().communityId));
+      allow update: if isValidId(teamId) && isSignedIn()
+        && isValidTeam(incoming())
+        && incoming().captainId == existing().captainId
+        && incoming().communityId == existing().communityId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['memberCount', 'totalPoints']);
+      allow delete: if false;
+    }
+
+    match /challengeParticipations/{partId} {
+      allow get: if isValidId(partId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(partId) && isSignedIn()
+        && isValidChallengeParticipation(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(partId) && isSignedIn()
+        && isValidChallengeParticipation(incoming())
+        && incoming().userId == existing().userId
+        && incoming().challengeId == existing().challengeId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['progress', 'completed', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(notificationId) && isSignedIn()
+        && isValidNotification(incoming())
+        && (incoming().userId == request.auth.uid || incoming().type in ['verification', 'credit'])
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isOwner(existing().userId)
+        && isValidNotification(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+      allow delete: if false;
+    }
+
+    match /memberships/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isValidId(userId) && isOwner(userId)
+        && isValidMembership(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId)
+        && isValidMembership(incoming())
+        && incoming().userId == existing().userId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['plan', 'billingCycle', 'multiplier', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,341 @@
+{
+  "entities": {
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private user account, PII, carbon metrics, and preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "wardNumber": { "type": "string", "maxLength": 32 },
+        "points": { "type": "integer" },
+        "carbonCredits": { "type": "number" },
+        "carbonScore": { "type": "integer" },
+        "monthlyEmissionsKg": { "type": "number" },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "theme": { "type": "string", "enum": ["light", "dark"] },
+        "membershipPlan": { "type": "string", "enum": ["free", "green_plus", "green_premium"] },
+        "notifyVerifications": { "type": "boolean" },
+        "notifyChallenges": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "email", "points", "carbonCredits", "carbonScore", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Non-PII public sustainability profile for leaderboards, communities, and peer verification.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "city": { "type": "string", "maxLength": 80 },
+        "wardNumber": { "type": "string", "maxLength": 32 },
+        "points": { "type": "integer" },
+        "verifiedCredits": { "type": "number" },
+        "carbonScore": { "type": "integer" },
+        "streakCurrent": { "type": "integer" },
+        "communityId": { "type": "string", "maxLength": 128 },
+        "membershipPlan": { "type": "string", "enum": ["free", "green_plus", "green_premium"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "points", "verifiedCredits", "carbonScore", "updatedAt"]
+    },
+    "Activity": {
+      "title": "Activity",
+      "description": "Submitted environmental action awaiting or having completed peer verification.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 100 },
+        "category": { "type": "string", "enum": ["tree_plantation", "cycling", "recycling", "electricity_conservation", "solar", "public_transit"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 600 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 32 },
+        "estimatedCo2SavedKg": { "type": "number" },
+        "pointsPending": { "type": "integer" },
+        "creditsPending": { "type": "number" },
+        "evidenceType": { "type": "string", "enum": ["photo", "video", "document"] },
+        "evidenceName": { "type": "string", "maxLength": 140 },
+        "location": { "type": "string", "maxLength": 140 },
+        "city": { "type": "string", "maxLength": 80 },
+        "wardNumber": { "type": "string", "maxLength": 32 },
+        "verifierId": { "type": "string", "maxLength": 128 },
+        "verifierName": { "type": "string", "maxLength": 100 },
+        "status": { "type": "string", "enum": ["pending_verification", "approved", "rejected", "needs_info"] },
+        "verificationNote": { "type": "string", "maxLength": 400 },
+        "creditClaimed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "category", "title", "evidenceType", "location", "city", "wardNumber", "verifierId", "status", "creditClaimed", "createdAt", "updatedAt"]
+    },
+    "VerificationRequest": {
+      "title": "VerificationRequest",
+      "description": "Peer-to-peer verification request assigned to a second user.",
+      "type": "object",
+      "properties": {
+        "activityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterName": { "type": "string", "maxLength": 100 },
+        "verifierId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verifierName": { "type": "string", "maxLength": 100 },
+        "activityTitle": { "type": "string", "maxLength": 140 },
+        "category": { "type": "string", "maxLength": 40 },
+        "city": { "type": "string", "maxLength": 80 },
+        "wardNumber": { "type": "string", "maxLength": 32 },
+        "evidenceName": { "type": "string", "maxLength": 140 },
+        "pointsPending": { "type": "integer" },
+        "creditsPending": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "info_requested"] },
+        "reviewerComment": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["activityId", "requesterId", "verifierId", "activityTitle", "status", "createdAt", "updatedAt"]
+    },
+    "CarbonTransaction": {
+      "title": "CarbonTransaction",
+      "description": "Immutable ledger entry for earned credits, quiz rewards, or reward redemptions.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["earned_activity", "earned_quiz", "earned_challenge", "redeemed_reward", "footprint_log"] },
+        "amountPoints": { "type": "integer" },
+        "amountCredits": { "type": "number" },
+        "co2DeltaKg": { "type": "number" },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "description": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amountPoints", "amountCredits", "referenceId", "description", "createdAt"]
+    },
+    "Reward": {
+      "title": "Reward",
+      "description": "Marketplace reward item.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["stationery", "headphones", "earbuds", "voucher", "cashback", "cinema"] },
+        "pointsCost": { "type": "integer" },
+        "stock": { "type": "integer" },
+        "available": { "type": "boolean" },
+        "sponsorTier": { "type": "string", "maxLength": 80 }
+      },
+      "required": ["title", "category", "pointsCost", "stock", "available"]
+    },
+    "Redemption": {
+      "title": "Redemption",
+      "description": "User reward redemption record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rewardId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rewardTitle": { "type": "string", "maxLength": 120 },
+        "pointsSpent": { "type": "integer" },
+        "voucherCode": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["completed", "fulfilled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rewardId", "rewardTitle", "pointsSpent", "voucherCode", "status", "createdAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "EcoQuiz Arena competition attempt and score.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "quizId": { "type": "string", "maxLength": 128 },
+        "cadence": { "type": "string", "enum": ["weekly", "monthly", "yearly"] },
+        "score": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "pointsEarned": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "quizId", "cadence", "score", "totalQuestions", "pointsEarned", "createdAt"]
+    },
+    "Streak": {
+      "title": "Streak",
+      "description": "Daily sustainability activity streak record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "currentStreak": { "type": "integer" },
+        "longestStreak": { "type": "integer" },
+        "lastActiveDate": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "currentStreak", "longestStreak", "lastActiveDate", "updatedAt"]
+    },
+    "Community": {
+      "title": "Community",
+      "description": "Neighborhood or ward sustainability community.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "city": { "type": "string", "maxLength": 80 },
+        "wardNumber": { "type": "string", "maxLength": 32 },
+        "creatorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberCount": { "type": "integer" },
+        "totalCredits": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "city", "wardNumber", "creatorId", "memberCount", "totalCredits", "createdAt"]
+    },
+    "CommunityTask": {
+      "title": "CommunityTask",
+      "description": "Collective environmental task within a community.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "creatorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 140 },
+        "targetCount": { "type": "integer" },
+        "completedCount": { "type": "integer" },
+        "rewardPoints": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "creatorId", "title", "targetCount", "completedCount", "createdAt"]
+    },
+    "CommunityMessage": {
+      "title": "CommunityMessage",
+      "description": "Community chat message or announcement.",
+      "type": "object",
+      "properties": {
+        "communityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "text": { "type": "string", "maxLength": 500 },
+        "isAnnouncement": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["communityId", "authorId", "authorName", "text", "createdAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Eco-team inside a community.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "communityId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "captainId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "memberCount": { "type": "integer" },
+        "totalPoints": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "communityId", "captainId", "memberCount", "totalPoints", "createdAt"]
+    },
+    "ChallengeParticipation": {
+      "title": "ChallengeParticipation",
+      "description": "User progress on individual or team environmental challenges.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "challengeId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "progress": { "type": "integer" },
+        "target": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "challengeId", "progress", "target", "completed", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User-scoped notification alert.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 120 },
+        "message": { "type": "string", "maxLength": 300 },
+        "type": { "type": "string", "enum": ["verification", "credit", "challenge", "community", "reward", "system"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "type", "read", "createdAt"]
+    },
+    "Membership": {
+      "title": "Membership",
+      "description": "User membership subscription tier.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "plan": { "type": "string", "enum": ["free", "green_plus", "green_premium"] },
+        "billingCycle": { "type": "string", "enum": ["monthly", "yearly"] },
+        "multiplier": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "plan", "billingCycle", "multiplier", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Owner-only private user profile with PII and balances."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Non-PII public sustainability profile for leaderboard and peer verification."
+    },
+    "/activities/{activityId}": {
+      "schema": { "$ref": "#/entities/Activity" },
+      "description": "Environmental activities submitted for two-user verification."
+    },
+    "/verificationRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/VerificationRequest" },
+      "description": "Peer verification queue connecting submitters and verifiers."
+    },
+    "/carbonTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/CarbonTransaction" },
+      "description": "Ledger of carbon credit earnings and reward spending."
+    },
+    "/rewards/{rewardId}": {
+      "schema": { "$ref": "#/entities/Reward" },
+      "description": "Green Reward Hub catalog items."
+    },
+    "/redemptions/{redemptionId}": {
+      "schema": { "$ref": "#/entities/Redemption" },
+      "description": "User reward redemptions."
+    },
+    "/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "User quiz competition attempts."
+    },
+    "/streaks/{userId}": {
+      "schema": { "$ref": "#/entities/Streak" },
+      "description": "User daily eco-streak records."
+    },
+    "/communities/{communityId}": {
+      "schema": { "$ref": "#/entities/Community" },
+      "description": "Neighborhood sustainability communities."
+    },
+    "/communities/{communityId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CommunityTask" },
+      "description": "Community collective environmental tasks."
+    },
+    "/communities/{communityId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/CommunityMessage" },
+      "description": "Community chat and announcements."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Teams inside communities."
+    },
+    "/challengeParticipations/{partId}": {
+      "schema": { "$ref": "#/entities/ChallengeParticipation" },
+      "description": "User challenge progress tracking."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User notifications."
+    },
+    "/memberships/{userId}": {
+      "schema": { "$ref": "#/entities/Membership" },
+      "description": "User membership plans."
+    }
+  }
+}

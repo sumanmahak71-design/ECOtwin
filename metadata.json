@@ -1,0 +1,8 @@
+{
+  "name": "ECOTWIN – The Community Carbon Dividend",
+  "description": "Community-driven sustainability platform to track carbon footprints, verify environmental activities, earn carbon credits, and redeem green rewards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
